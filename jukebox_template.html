@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Nickelbox — Local Jukebox</title>
+<style>
+  :root {
+    --ground: #151016;
+    --panel: #221b22;
+    --panel-2: #2b222b;
+    --brass: #d4a94c;
+    --brass-dim: #8a6f36;
+    --neon: #e85d75;
+    --neon-dim: #7a3340;
+    --cream: #f1e7d0;
+    --cream-dim: #a89a80;
+    --ok: #7fb069;
+    --warn: #d4a94c;
+    --line: #3a2f38;
+    --shadow: rgba(0,0,0,.5);
+  }
+
+  * { box-sizing: border-box; }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+  }
+
+  html, body {
+    margin: 0; padding: 0; min-height: 100%;
+    background: radial-gradient(ellipse at 50% -10%, #241b24 0%, var(--ground) 55%, #0d0a0e 100%);
+    color: var(--cream);
+    font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
+    overflow-x: hidden;
+  }
+
+  .brand-font {
+    font-family: 'Arial Black', 'Segoe UI Black', 'Arial Narrow Bold', Impact, sans-serif;
+    letter-spacing: 0.06em;
+  }
+  .mono { font-family: 'SF Mono', 'Cascadia Code', Consolas, 'Roboto Mono', monospace; font-variant-numeric: tabular-nums; }
+
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 80px; }
+
+  /* ---- Marquee header ---- */
+  .marquee {
+    display: flex; align-items: center; justify-content: space-between; gap: 20px;
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 18px 26px;
+    box-shadow: 0 10px 30px var(--shadow), inset 0 1px 0 rgba(255,255,255,.04);
+    flex-wrap: wrap;
+  }
+  .brand {
+    font-size: clamp(28px, 4vw, 44px);
+    color: var(--brass);
+    text-shadow: 0 0 12px rgba(212,169,76,.45), 0 0 2px rgba(212,169,76,.8);
+    text-wrap: balance;
+  }
+  .brand small {
+    display: block; font-family: Georgia, serif; letter-spacing: 0.02em;
+    font-size: 13px; color: var(--cream-dim); text-transform: none; font-weight: normal; margin-top: 2px;
+  }
+  .coin-area { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .credit-display {
+    background: #0d0a0e; border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 14px; color: var(--neon); font-size: 20px; min-width: 110px; text-align: center;
+    box-shadow: inset 0 2px 6px rgba(0,0,0,.6);
+    text-shadow: 0 0 6px rgba(232,93,117,.6);
+  }
+  .credit-display .lbl { display:block; font-size: 10px; color: var(--cream-dim); letter-spacing: .12em; font-family: Georgia, serif; }
+
+  .coin-slot {
+    position: relative;
+    background: linear-gradient(180deg, #3a3038, #1c161c);
+    border: 2px solid var(--brass-dim);
+    color: var(--brass);
+    border-radius: 999px;
+    padding: 12px 22px;
+    font-size: 15px;
+    cursor: pointer;
+    display: flex; align-items: center; gap: 10px;
+    transition: transform .15s ease, box-shadow .15s ease;
+    overflow: hidden;
+  }
+  .coin-slot:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(212,169,76,.25); }
+  .coin-slot:active { transform: translateY(1px); }
+  .coin-slot.fed { cursor: default; opacity: .6; }
+  .coin-glyph {
+    width: 22px; height: 22px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffe9b0, var(--brass) 60%, var(--brass-dim));
+    border: 1px solid #8a6f36;
+    flex: none;
+  }
+  @keyframes coinDrop {
+    0%   { transform: translateY(-40px) rotate(0deg); opacity: 0; }
+    30%  { opacity: 1; }
+    70%  { transform: translateY(10px) rotate(200deg); }
+    100% { transform: translateY(60px) rotate(320deg); opacity: 0; }
+  }
+  .coin-fly {
+    position: absolute; top: -10px; left: 50%; margin-left: -11px;
+    width: 22px; height: 22px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffe9b0, var(--brass) 60%, var(--brass-dim));
+    border: 1px solid #8a6f36;
+    animation: coinDrop .6s ease-in forwards;
+    pointer-events: none;
+  }
+
+  /* ---- Sponsor slot ---- */
+  .sponsor-slot {
+    margin-top: 14px; display: flex; align-items: center; gap: 14px;
+    background: repeating-linear-gradient(135deg, var(--panel), var(--panel) 10px, var(--panel-2) 10px, var(--panel-2) 20px);
+    border: 1px dashed var(--brass-dim); border-radius: 12px; padding: 12px 18px;
+  }
+  .sponsor-tag {
+    font-family: Georgia, serif; font-size: 10px; letter-spacing: .18em; color: var(--brass);
+    border: 1px solid var(--brass-dim); border-radius: 999px; padding: 3px 10px; flex: none;
+  }
+  .sponsor-body { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+  .sponsor-copy { display: flex; flex-direction: column; gap: 2px; }
+  .sponsor-copy b { color: var(--cream); font-size: 14px; }
+  .sponsor-copy span { color: var(--cream-dim); font-size: 12px; }
+
+  /* ---- REC + originality check ---- */
+  .btn.rec { border-color: var(--neon-dim); }
+  .btn.rec.recording { background: linear-gradient(180deg, var(--neon), #9c3a4c); color: #2a0d13; border-color: var(--neon); }
+  .rec-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--neon); display: inline-block; }
+  .rec-dot.blink { animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+
+  .check-result {
+    margin-top: 6px; font-size: 12px; color: var(--cream-dim);
+    display: none; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  .check-result.show { display: flex; }
+  .check-result .pill { font-size: 10px; }
+
+  /* ---- Stats strip ---- */
+  .stats {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 18px;
+  }
+  .stat {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px 16px; text-align: center;
+  }
+  .stat b { display: block; font-size: 26px; color: var(--brass); }
+  .stat span { font-size: 11px; color: var(--cream-dim); letter-spacing: .08em; text-transform: uppercase; font-family: Georgia, serif; }
+
+  /* ---- Now playing panel ---- */
+  .now-playing {
+    margin-top: 22px;
+    display: grid; grid-template-columns: 180px 1fr; gap: 22px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+    padding: 20px; box-shadow: 0 10px 30px var(--shadow);
+  }
+  .np-cover {
+    width: 180px; height: 180px; border-radius: 10px; overflow: hidden;
+    border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(0,0,0,.5);
+    background: #0d0a0e;
+  }
+  .np-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .np-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .np-title { font-size: 24px; color: var(--cream); text-wrap: balance; }
+  .np-meta { color: var(--cream-dim); font-size: 14px; }
+  .np-meta .pill { margin-left: 8px; }
+
+  .pill {
+    display: inline-block; font-family: Georgia, serif; font-size: 11px;
+    padding: 3px 10px; border-radius: 999px; letter-spacing: .03em;
+  }
+  .pill-ok { background: rgba(127,176,105,.18); color: var(--ok); border: 1px solid rgba(127,176,105,.4); }
+  .pill-warn { background: rgba(212,169,76,.16); color: var(--brass); border: 1px solid rgba(212,169,76,.4); }
+  .pill-off { background: rgba(120,110,120,.15); color: var(--cream-dim); border: 1px solid var(--line); }
+
+  .transport { display: flex; align-items: center; gap: 10px; margin-top: auto; flex-wrap: wrap; }
+  .btn {
+    background: linear-gradient(180deg, #3a3038, #241c24);
+    border: 1px solid var(--line); color: var(--cream);
+    border-radius: 10px; padding: 10px 14px; cursor: pointer; font-size: 15px;
+    display: inline-flex; align-items: center; gap: 6px;
+    transition: transform .1s ease, box-shadow .1s ease, border-color .1s ease;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--brass-dim); box-shadow: 0 4px 12px rgba(0,0,0,.4); }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:disabled { opacity: .35; cursor: not-allowed; }
+  .btn.primary { background: linear-gradient(180deg, var(--brass), var(--brass-dim)); color: #201808; border-color: var(--brass-dim); font-weight: bold; }
+  .btn.active { border-color: var(--neon); color: var(--neon); box-shadow: 0 0 10px rgba(232,93,117,.3); }
+  .btn:focus-visible { outline: 2px solid var(--neon); outline-offset: 2px; }
+
+  .vol-row { display: flex; align-items: center; gap: 8px; color: var(--cream-dim); font-size: 13px; }
+  input[type="range"] { accent-color: var(--brass); width: 100px; }
+
+  .lyrics-box {
+    margin-top: 4px; background: #0d0a0e; border: 1px solid var(--line); border-radius: 10px;
+    padding: 12px 16px; font-size: 14px; line-height: 1.6; color: var(--cream-dim);
+    white-space: pre-wrap; max-height: 220px; overflow-y: auto; display: none;
+  }
+  .lyrics-box.open { display: block; }
+
+  /* ---- Albums ---- */
+  .section-title {
+    margin: 34px 0 14px; font-size: 13px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--cream-dim); font-family: Georgia, serif;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .section-title::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+  .albums-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px;
+  }
+  .album-card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+    cursor: pointer; transition: border-color .15s ease, transform .15s ease;
+  }
+  .album-card:hover { border-color: var(--brass-dim); transform: translateY(-2px); }
+  .album-card.expanded { border-color: var(--brass); grid-column: 1 / -1; cursor: default; }
+  .album-card:hover:not(.expanded) img { transform: scale(1.03); }
+  .album-cover-wrap { aspect-ratio: 1; overflow: hidden; background: #0d0a0e; }
+  .album-cover-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .3s ease; }
+  .album-meta { padding: 12px 14px; }
+  .album-meta h3 { margin: 0 0 4px; font-size: 16px; color: var(--cream); text-wrap: balance; }
+  .album-meta .sub { font-size: 12px; color: var(--cream-dim); }
+
+  .album-expanded-body { display: flex; gap: 20px; padding: 18px; flex-wrap: wrap; }
+  .album-expanded-cover { width: 160px; flex: none; }
+  .album-expanded-cover img { width: 100%; border-radius: 8px; border: 1px solid var(--line); }
+  .close-album { margin-top: 10px; width: 100%; }
+
+  table.tracklist { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.tracklist th {
+    text-align: left; font-family: Georgia, serif; font-size: 11px; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--cream-dim); padding: 6px 10px; border-bottom: 1px solid var(--line);
+  }
+  table.tracklist td { padding: 8px 10px; border-bottom: 1px solid rgba(58,47,56,.5); color: var(--cream); }
+  table.tracklist tr.track-row { cursor: pointer; }
+  table.tracklist tr.track-row:hover td { background: rgba(212,169,76,.06); }
+  table.tracklist tr.now-playing-row td { background: rgba(232,93,117,.1); color: var(--neon); }
+  .track-num { color: var(--cream-dim); width: 28px; }
+  .track-dur { text-align: right; width: 60px; }
+  .track-lyr { width: 24px; text-align: center; }
+  .tl-wrap { max-height: 420px; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; }
+
+  .empty-state {
+    margin-top: 16px; padding: 40px 20px; text-align: center; color: var(--cream-dim);
+    border: 1px dashed var(--line); border-radius: 12px;
+  }
+  .empty-state code {
+    background: #0d0a0e; padding: 2px 8px; border-radius: 6px; color: var(--brass);
+    font-family: 'SF Mono', Consolas, monospace;
+  }
+
+  footer { margin-top: 40px; text-align: center; color: var(--cream-dim); font-size: 12px; }
+  footer a { color: var(--brass-dim); }
+
+  @media (max-width: 640px) {
+    .now-playing { grid-template-columns: 1fr; }
+    .np-cover { width: 100%; height: auto; aspect-ratio: 1; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="marquee">
+    <div class="brand brand-font">NICKEL<span style="color:var(--neon)">BOX</span>
+      <small>your local music jukebox</small>
+    </div>
+    <div class="coin-area">
+      <div class="credit-display">
+        <span class="lbl">CREDIT</span>
+        <span id="creditValue">0</span>
+      </div>
+      <button class="coin-slot" id="coinSlot">
+        <span class="coin-glyph"></span> Insert coin
+      </button>
+      <button class="coin-slot" id="recSlot" title="Unlock session recording (simulated — no real payment wired up)">
+        <span class="coin-glyph"></span> Unlock REC
+      </button>
+    </div>
+  </div>
+
+  <div class="sponsor-slot" id="sponsorSlot">
+    <span class="sponsor-tag">SPONSOR</span>
+    <div class="sponsor-body">
+      <div class="sponsor-copy">
+        <b>Ad space available</b>
+        <span>Your banner here — edit the sponsor-slot block in jukebox_template.html to customize.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats" id="statsStrip"></div>
+
+  <div class="now-playing">
+    <div class="np-cover"><img id="npCover" src="" alt="Cover" /></div>
+    <div class="np-info">
+      <div>
+        <div class="np-title" id="npTitle">No track selected</div>
+        <div class="np-meta" id="npMeta">Insert a coin and pick a track from the catalog below.</div>
+      </div>
+      <div class="transport">
+        <button class="btn" id="btnPrev" disabled title="Previous">⏮ Prev</button>
+        <button class="btn primary" id="btnPlay" disabled title="Play/Pause">▶ Play</button>
+        <button class="btn" id="btnNext" disabled title="Next">Next ⏭</button>
+        <button class="btn" id="btnRandom" disabled title="Shuffle">🔀 Shuffle</button>
+        <button class="btn" id="btnMute" disabled title="Mute">🔊 Mute</button>
+        <div class="vol-row"><span>Vol</span><input type="range" id="volSlider" min="0" max="100" value="80" disabled /></div>
+        <button class="btn" id="btnLyrics" disabled title="Show lyrics">📝 Lyrics</button>
+        <button class="btn rec" id="btnRec" disabled title="Record this session (paid)">⏺ REC</button>
+        <button class="btn" id="btnCheck" disabled title="Originality check (demo)">🔍 Originality check</button>
+      </div>
+      <div class="lyrics-box" id="lyricsBox"></div>
+      <div class="check-result" id="checkResult"></div>
+    </div>
+  </div>
+  <audio id="player" preload="none"></audio>
+
+  <div class="section-title">Catalog</div>
+  <div class="albums-grid" id="albumsGrid"></div>
+
+  <footer>
+    Nickelbox — generated locally by <span class="mono">generate_jukebox.py</span>. The coin slot is a UI simulation: no real payment is wired up.
+    <br />Source: <a href="https://github.com/" target="_blank" rel="noopener">github.com/&lt;your-org&gt;/nickelbox</a>
+  </footer>
+</div>
+
+<script>
+const ALBUMS = __ALBUMS_DATA__;
+const STATS = __STATS_DATA__;
+
+let credit = 0;
+let queue = [];       // flat list of {albumIdx, trackIdx} for playable tracks
+let queuePos = -1;
+let shuffleMode = false;
+let muted = false;
+
+const player = document.getElementById('player');
+const coinSlot = document.getElementById('coinSlot');
+const creditValue = document.getElementById('creditValue');
+const btnPlay = document.getElementById('btnPlay');
+const btnPrev = document.getElementById('btnPrev');
+const btnNext = document.getElementById('btnNext');
+const btnRandom = document.getElementById('btnRandom');
+const btnMute = document.getElementById('btnMute');
+const btnLyrics = document.getElementById('btnLyrics');
+const btnRec = document.getElementById('btnRec');
+const btnCheck = document.getElementById('btnCheck');
+const recSlot = document.getElementById('recSlot');
+const checkResult = document.getElementById('checkResult');
+const volSlider = document.getElementById('volSlider');
+const npCover = document.getElementById('npCover');
+const npTitle = document.getElementById('npTitle');
+const npMeta = document.getElementById('npMeta');
+const lyricsBox = document.getElementById('lyricsBox');
+
+function buildStats() {
+  const strip = document.getElementById('statsStrip');
+  const items = [
+    [STATS.totalAlbums, 'Albums'],
+    [STATS.totalTracks, 'Tracks in catalog'],
+    [STATS.publishedTracks, 'Playable'],
+    [STATS.withLyrics, 'With lyrics'],
+  ];
+  strip.innerHTML = items.map(([v,l]) => `<div class="stat"><b class="mono">${v}</b><span>${l}</span></div>`).join('');
+}
+
+function buildQueue() {
+  queue = [];
+  ALBUMS.forEach((al, ai) => {
+    al.tracks.forEach((t, ti) => { if (t.published) queue.push({ai, ti}); });
+  });
+}
+
+function renderAlbums() {
+  const grid = document.getElementById('albumsGrid');
+  if (!ALBUMS.length) {
+    grid.innerHTML = `<div class="empty-state">No albums yet. Add rows to <code>sample_data/catalog.csv</code>
+      (and matching audio files), then run <code>python generate_jukebox.py</code>.</div>`;
+    return;
+  }
+  grid.innerHTML = ALBUMS.map((al, ai) => `
+    <div class="album-card" data-idx="${ai}">
+      <div class="album-cover-wrap"><img src="${al.cover}" alt="${al.name}" /></div>
+      <div class="album-meta">
+        <h3>${al.name}</h3>
+        <div class="sub mono">${al.publishedCount}/${al.trackCount} playable</div>
+      </div>
+    </div>`).join('');
+  grid.querySelectorAll('.album-card').forEach(card => {
+    card.addEventListener('click', () => expandAlbum(parseInt(card.dataset.idx)));
+  });
+}
+
+function fmtDur(sec) {
+  if (!sec) return '--:--';
+  const m = Math.floor(sec/60), s = sec%60;
+  return m + ':' + String(s).padStart(2,'0');
+}
+
+function expandAlbum(ai) {
+  const grid = document.getElementById('albumsGrid');
+  const al = ALBUMS[ai];
+  const rows = al.tracks.map((t, ti) => {
+    const statusPill = t.published
+      ? '<span class="pill pill-ok">playable</span>'
+      : '<span class="pill pill-off">missing audio</span>';
+    const lyrIcon = t.lyrics ? '📝' : '';
+    return `<tr class="track-row" data-ai="${ai}" data-ti="${ti}" ${!t.published ? 'style="opacity:.45;cursor:default;"' : ''}>
+      <td class="track-num mono">${ti+1}</td>
+      <td>${t.title}</td>
+      <td>${t.genre || ''}</td>
+      <td>${statusPill}</td>
+      <td class="track-lyr">${lyrIcon}</td>
+      <td class="track-dur mono">${fmtDur(t.duration)}</td>
+    </tr>`;
+  }).join('');
+
+  grid.innerHTML = `
+    <div class="album-card expanded">
+      <div class="album-expanded-body">
+        <div class="album-expanded-cover">
+          <img src="${al.cover}" alt="${al.name}" />
+          <div class="sub mono" style="margin-top:8px;">${al.publishedCount}/${al.trackCount} playable</div>
+          <button class="btn close-album" id="btnCloseAlbum">← Back to catalog</button>
+        </div>
+        <div style="flex:1; min-width:0;">
+          <h3 style="margin:0 0 10px; font-size:20px;">${al.name}</h3>
+          <div class="tl-wrap">
+            <table class="tracklist">
+              <thead><tr><th></th><th>Title</th><th>Genre</th><th>Status</th><th></th><th>Duration</th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+  document.getElementById('btnCloseAlbum').addEventListener('click', renderAlbums);
+  grid.querySelectorAll('tr.track-row').forEach(row => {
+    row.addEventListener('click', () => {
+      const ai = parseInt(row.dataset.ai), ti = parseInt(row.dataset.ti);
+      const t = ALBUMS[ai].tracks[ti];
+      if (!t.published) return;
+      const qi = queue.findIndex(q => q.ai === ai && q.ti === ti);
+      if (qi >= 0) playAt(qi);
+    });
+  });
+}
+
+function insertCoin() {
+  if (credit > 0) return;
+  credit = 1;
+  creditValue.textContent = credit;
+  coinSlot.classList.add('fed');
+  coinSlot.textContent = '';
+  const glyph = document.createElement('span'); glyph.className = 'coin-glyph';
+  coinSlot.appendChild(glyph);
+  coinSlot.appendChild(document.createTextNode(' Coin inserted'));
+
+  const fly = document.createElement('div'); fly.className = 'coin-fly';
+  coinSlot.appendChild(fly);
+  setTimeout(() => fly.remove(), 650);
+
+  [btnPlay, btnPrev, btnNext, btnRandom, btnMute, volSlider, btnLyrics, btnCheck].forEach(el => el.disabled = false);
+  if (recUnlocked) btnRec.disabled = false;
+  npMeta.textContent = 'Jukebox unlocked — pick a track from the catalog below.';
+}
+
+function loadTrack(ai, ti, autoplay) {
+  const al = ALBUMS[ai], t = al.tracks[ti];
+  npCover.src = al.cover;
+  npTitle.textContent = t.title;
+  npMeta.innerHTML = `${al.name} • ${t.genre || 'n/a'} ${t.style ? '• ' + t.style : ''}`;
+  player.src = t.audioUri;
+  lyricsBox.textContent = t.lyrics || 'No lyrics available for this track.';
+  lyricsBox.classList.remove('open');
+  btnLyrics.classList.toggle('active', false);
+  document.querySelectorAll('tr.now-playing-row').forEach(r => r.classList.remove('now-playing-row'));
+  const row = document.querySelector(`tr.track-row[data-ai="${ai}"][data-ti="${ti}"]`);
+  if (row) row.classList.add('now-playing-row');
+  if (autoplay) player.play();
+}
+
+function playAt(qi) {
+  if (credit <= 0 || !queue.length) return;
+  if (qi < 0) qi = queue.length - 1;
+  if (qi >= queue.length) qi = 0;
+  queuePos = qi;
+  const {ai, ti} = queue[qi];
+  loadTrack(ai, ti, true);
+}
+
+btnPlay.addEventListener('click', () => {
+  if (credit <= 0) return;
+  if (!player.src) { if (queue.length) playAt(0); return; }
+  if (player.paused) player.play(); else player.pause();
+});
+player.addEventListener('play', () => { btnPlay.textContent = '⏸ Pause'; });
+player.addEventListener('pause', () => { btnPlay.textContent = '▶ Play'; });
+player.addEventListener('ended', () => {
+  if (queuePos < 0) return;
+  const next = shuffleMode ? Math.floor(Math.random() * queue.length) : queuePos + 1;
+  playAt(next);
+});
+
+btnNext.addEventListener('click', () => {
+  if (queuePos < 0) { playAt(0); return; }
+  playAt(shuffleMode ? Math.floor(Math.random() * queue.length) : queuePos + 1);
+});
+btnPrev.addEventListener('click', () => {
+  if (queuePos < 0) { playAt(0); return; }
+  playAt(shuffleMode ? Math.floor(Math.random() * queue.length) : queuePos - 1);
+});
+btnRandom.addEventListener('click', () => {
+  shuffleMode = !shuffleMode;
+  btnRandom.classList.toggle('active', shuffleMode);
+});
+btnMute.addEventListener('click', () => {
+  muted = !muted;
+  player.muted = muted;
+  btnMute.classList.toggle('active', muted);
+  btnMute.textContent = muted ? '🔇 Mute' : '🔊 Mute';
+});
+volSlider.addEventListener('input', () => { player.volume = volSlider.value / 100; });
+btnLyrics.addEventListener('click', () => {
+  lyricsBox.classList.toggle('open');
+  btnLyrics.classList.toggle('active', lyricsBox.classList.contains('open'));
+});
+coinSlot.addEventListener('click', insertCoin);
+
+// ---- REC unlock (simulated: no real payment, UI gate only) ----
+let recUnlocked = false;
+recSlot.addEventListener('click', () => {
+  if (recUnlocked) return;
+  recUnlocked = true;
+  recSlot.textContent = '';
+  const glyph = document.createElement('span'); glyph.className = 'coin-glyph';
+  recSlot.appendChild(glyph);
+  recSlot.appendChild(document.createTextNode(' REC unlocked'));
+  if (credit > 0) btnRec.disabled = false;
+});
+
+// ---- Real recording of playback (Web Audio API + MediaRecorder) ----
+let audioCtx = null, mediaDest = null, sourceNode = null, recorder = null, recChunks = [];
+
+function ensureAudioGraph() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  sourceNode = audioCtx.createMediaElementSource(player);
+  mediaDest = audioCtx.createMediaStreamDestination();
+  sourceNode.connect(audioCtx.destination); // keep it audible
+  sourceNode.connect(mediaDest);            // tap a copy for the recorder
+}
+
+btnRec.addEventListener('click', () => {
+  if (!recUnlocked || credit <= 0) return;
+  if (!recorder || recorder.state === 'inactive') {
+    ensureAudioGraph();
+    recChunks = [];
+    recorder = new MediaRecorder(mediaDest.stream);
+    recorder.ondataavailable = (e) => { if (e.data.size > 0) recChunks.push(e.data); };
+    recorder.onstop = () => {
+      const blob = new Blob(recChunks, {type: 'audio/webm'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'nickelbox-recording.webm';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    };
+    recorder.start();
+    btnRec.classList.add('recording');
+    btnRec.innerHTML = '<span class="rec-dot blink"></span> Stop REC';
+    if (player.paused) player.play();
+  } else {
+    recorder.stop();
+    btnRec.classList.remove('recording');
+    btnRec.innerHTML = '⏺ REC';
+  }
+});
+
+// ---- Originality check (DEMO ONLY): this button does not call any external service.
+// Wire up a real audio-fingerprinting API (e.g. ACRCloud, Audible Magic, Pex) if you need a real check.
+btnCheck.addEventListener('click', () => {
+  if (queuePos < 0) return;
+  checkResult.classList.add('show');
+  checkResult.innerHTML = '<span class="pill pill-warn">checking (demo)…</span>';
+  setTimeout(() => {
+    checkResult.innerHTML =
+      '<span class="pill pill-ok">no known match</span>' +
+      '<span>Demo button only — not connected to a real fingerprinting service. ' +
+      'Wire up ACRCloud, Audible Magic, or Pex for real originality checks.</span>';
+  }, 900);
+});
+
+buildStats();
+buildQueue();
+renderAlbums();
+player.volume = 0.8;
+</script>
+</body>
+</html>
